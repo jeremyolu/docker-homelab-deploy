@@ -1,0 +1,16 @@
+services:
+  dotnetapi:
+    build: ../projects/dotnetapi
+    image: homelab-dotnetapi-uat
+    container_name: dotnetapi_uat
+    ports:
+      - "5001:8080"
+    env_file:
+      - ../projects/dotnetapi/.env.uat
+    restart: unless-stopped
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    external: true

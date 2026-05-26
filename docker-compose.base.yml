@@ -1,0 +1,84 @@
+name: homelab
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - homelab
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqlserver
+    ports:
+      - "1433:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "${MSSQL_SA_PASSWORD}", "-Q", "SELECT 1", "-No"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 30s
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - homelab
+
+  jenkins:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jenkins
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    restart: unless-stopped
+    volumes:
+      - jenkins_data:/var/jenkins_home
+    networks:
+      - homelab
+
+  octopus:
+    image: octopusdeploy/octopusdeploy:latest
+    container_name: octopus
+    ports:
+      - "8888:8080"
+    environment:
+      ACCEPT_EULA: "Y"
+      DB_CONNECTION_STRING: "Server=sqlserver,1433;Database=OctopusDeploy;User Id=${MSSQL_SA};Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=true"
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${OCTOPUS_ADMIN_PASSWORD}
+      OCTOPUS_SERVER_BASE64_LICENSE: ${OCTOPUS_LICENSE}
+      MASTER_KEY: ${OCTOPUS_MASTER_KEY}
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: unless-stopped
+    volumes:
+      - octopus_data:/repository
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    name: homelab
+
+volumes:
+  sqlserver_data:
+  rabbitmq_data:
+  jenkins_data:
+  octopus_data:

@@ -1,0 +1,28 @@
+services:
+  dotnetapi:
+    build: ../projects/dotnetapi
+    image: homelab-dotnetapi-dev
+    container_name: dotnetapi_dev
+    ports:
+      - "5000:8080"
+    env_file:
+      - ../projects/dotnetapi/.env
+    restart: unless-stopped
+    networks:
+      - homelab
+
+  tapi:
+    build: ../projects/tapi
+    image: homelab-tapi-dev
+    container_name: tapi_dev
+    ports:
+      - "3000:3000"
+    env_file:
+      - ../projects/tapi/.env
+    restart: unless-stopped
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    external: true
